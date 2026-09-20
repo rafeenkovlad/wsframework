@@ -102,10 +102,32 @@ final class CheckAllQueuesIdleUseCase extends AbstractUseCase
 
         echo '[' . date('Y-m-d H:i:s') . '] All queues idle — sending shutdown to cloud server #' . $serverId . PHP_EOL;
 
-        $client = new Client(['base_uri' => $apiUrl, 'http_errors' => false]);
-        $client->post("/api/v2/cloud-servers/{$serverId}/actions/", [
+        $client = new Client(['cookies' => true, 'http_errors' => false]);
+
+        // Получаем CSRF token
+        $client->get("{$apiUrl}/", [
+            RequestOptions::HEADERS => ['Authorization' => "Bearer {$apiKey}"],
+        ]);
+
+        $csrfToken = '';
+        $cookieJar = $client->getConfig('cookies');
+        if ($cookieJar instanceof \GuzzleHttp\Cookie\CookieJarInterface) {
+            foreach ($cookieJar as $cookie) {
+                if ($cookie->getName() === 'csrftoken') {
+                    $csrfToken = $cookie->getValue();
+                    break;
+                }
+            }
+        }
+
+        // Отправляем команду остановки
+        $client->post("{$apiUrl}/api/v2/cloud-servers/{$serverId}/actions/", [
             RequestOptions::JSON    => ['status' => -1],
-            RequestOptions::HEADERS => ['Authorization' => "Token {$apiKey}"],
+            RequestOptions::HEADERS => [
+                'Authorization' => "Bearer {$apiKey}",
+                'X-CSRFTOKEN' => $csrfToken,
+                'Referer' => $apiUrl,
+            ],
         ]);
 
         echo '[' . date('Y-m-d H:i:s') . '] Shutdown request sent.' . PHP_EOL;
