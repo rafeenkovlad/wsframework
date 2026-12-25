@@ -22,6 +22,7 @@ use WsFramework\Enum\FfmpegJobStatus;
 use WsFramework\Enum\JobType;
 use WsFramework\Enum\NatsSubjectEnum;
 use WsFramework\Enum\Pipeline;
+use WsFramework\Enum\ProcessingType;
 use WsFramework\Exception\S3\PipelineException;
 use WsFramework\Exception\UseCaseException;
 use WsFramework\Process\DefaultProcess\BackgroundProcessAbstract;
@@ -273,6 +274,16 @@ class S3UploadProcess extends BackgroundProcessAbstract
 
     private static function executeFfmpegUpload(string $jobId, JobKVDTO $jobData, JobType $jobType): void
     {
+        $processingType = ProcessingType::fromString($jobData->processingType);
+
+        match ($processingType) {
+            ProcessingType::COMPRESS      => static::uploadHlsResult($jobId, $jobData, $jobType),
+            ProcessingType::AUDIO_EXTRACT => static::uploadAudioResult($jobId, $jobData, $jobType),
+        };
+    }
+
+    private static function uploadHlsResult(string $jobId, JobKVDTO $jobData, JobType $jobType): void
+    {
         $localHlsDir = $jobData->ffmpegJob?->localHlsDir;
         $playlistFile = $jobData->ffmpegJob?->playlistFile;
         $expectedSegments = $jobData->ffmpegJob?->segmentCount;
@@ -357,6 +368,39 @@ class S3UploadProcess extends BackgroundProcessAbstract
             jobId: $jobId,
             ffmpegJob: new FfmpegJobDTO(localHlsDir: $localHlsDir),
         ));
+    }
+
+    private static function uploadAudioResult(string $jobId, JobKVDTO $jobData, JobType $jobType): void
+    {
+        $filesDirectory = $_ENV['FFMPEG_FILES_DIRECTORY'] ?? '/var/www/html/public/files/';
+        $audioFile = $jobData->ffmpegJob?->audioFile;
+        $bucket    = $jobData->s3Bucket ?? $_ENV['S3_BUCKET'];
+        $s3Prefix  = $jobData->outputS3Prefix ?? '';
+
+        if (!$audioFile) {
+            throw new \RuntimeException("audioFile required for job {$jobId}");
+        }
+        $localPath = $filesDirectory . $audioFile;
+        if (!is_file($localPath)) {
+            throw new \RuntimeException("Audio file not found: {$localPath}");
+        }
+
+        $s3Key = $s3Prefix . basename($audioFile);
+        static::$s3Service->uploadFile($localPath, $bucket, $s3Key, 'audio/wav');
+
+        static::kvMerge(
+            new JobKVDTO(
+                jobId: $jobId,
+                status: FfmpegJobStatus::COMPLETED->value,
+                finishedAt: date('c'),
+                s3Upload: new S3UploadJobDTO(audioS3Key: $s3Key),
+            ),
+            jobType: $jobType,
+        );
+
+        echo "S3UploadProcess: audio job {$jobId} completed → s3://{$bucket}/{$s3Key}\n";
+
+        CleanupJobDirectoryUseCase::handle(new JobKVDTO(jobId: $jobId));
     }
 
     /**

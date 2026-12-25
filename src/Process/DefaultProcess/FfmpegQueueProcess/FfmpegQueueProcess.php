@@ -15,6 +15,7 @@ use WsFramework\Enum\Pipeline;
 use WsFramework\Exception\S3\PipelineException;
 use WsFramework\Exception\UseCaseException;
 use WsFramework\Process\DefaultProcess\BackgroundProcessAbstract;
+use WsFramework\Service\Video\FfmpegAudioExtractor;
 use WsFramework\Service\Video\FfmpegJobExecutor;
 use WsFramework\Service\Video\FfmpegVideoConverter;
 use WsFramework\UseCase\DefineCurrentChannelUseCase;
@@ -65,11 +66,16 @@ class FfmpegQueueProcess extends BackgroundProcessAbstract
             DefineCurrentChannelUseCase::handle($config);
             KVNatsBucket::main();
 
-            static::recoveryJob();
+            // Recovery запускаем только с первого воркера: id уникален и стабилен,
+            // иначе N воркеров при старте N-кратно пере-диспатчат одни и те же stuck-джобы.
+            if ($worker->id === 0) {
+                static::recoveryJob();
+            }
 
             $filesDirectory = $_ENV['FFMPEG_FILES_DIRECTORY'] ?? '/var/www/html/public/files/';
             $executor = new FfmpegJobExecutor(
                 converter: new FfmpegVideoConverter(filesDirectory: $filesDirectory),
+                audioExtractor: new FfmpegAudioExtractor(filesDirectory: $filesDirectory),
                 filesDirectory: $filesDirectory,
             );
 

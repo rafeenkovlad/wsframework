@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace WsFramework\Enum;
 
-use Package\NatsClient\NatsKeyValueInterface;
+use Package\NatsClientFacade\NatsKeyValueInterface;
 use WsFramework\Channel\KVNatsBucket\KVNatsBucket;
 
 enum JobType: string

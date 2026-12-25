@@ -81,6 +81,21 @@ services:
     depends_on:
       - nats
 
+  admin:
+    container_name: container_admin
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+    build:
+      context: ./container/admin
+    ports:
+      - '${ADMIN_HTTP_PORT:-8080}:80'
+    networks:
+      srv-queue:
+
   browserless:
     container_name: container_browserless_worker
     deploy:

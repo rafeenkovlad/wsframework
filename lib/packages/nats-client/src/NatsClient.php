@@ -122,7 +122,10 @@ class NatsClient
      */
     private function initConsumers(): static
     {
-        foreach ($this->config as ['stream' => $stream, 'consumer' => $consumerName, 'subject' => $subjectName]) {
+        foreach ($this->config as $entry) {
+            ['stream' => $stream, 'consumer' => $consumerName, 'subject' => $subjectName] = $entry;
+            $ackWait = $entry['ackWait'] ?? null;
+
             $this->waitForStream($stream);
 
             $consumerConfig = new ConsumerConfiguration(
@@ -130,8 +133,20 @@ class NatsClient
                 $consumerName,
             );
             $consumerConfig->setSubjectFilter($subjectName);
+            if ($ackWait !== null) {
+                $consumerConfig->setAckWait($ackWait);
+            }
+
             $consumer = new Consumer($this->client, $stream, $consumerName);
+            $consumer->setConfiguration($consumerConfig);
+
             if (!$consumer->exists()) {
+                $consumer->create();
+            } elseif ($ackWait !== null && $this->consumerAckWaitDiffers($consumer, $ackWait)) {
+                // durable-консьюмер не обновляется через create() при существовании —
+                // пересоздаём, чтобы применить новый ack_wait (стрим WORK_QUEUE хранит сообщения отдельно).
+                echo "NatsClient: consumer '{$consumerName}' ack_wait mismatch, recreating\n";
+                $consumer->delete();
                 $consumer->create();
             }
 
@@ -160,6 +175,22 @@ class NatsClient
         }
 
         throw new \RuntimeException("Stream '{$streamName}' not found after {$maxAttempts} attempts");
+    }
+
+    /**
+     * Сравнивает текущий ack_wait существующего консьюмера с желаемым (наносекунды).
+     * При недоступности/неоднозначности info считаем, что значение различается, чтобы пересоздать консьюмер.
+     */
+    private function consumerAckWaitDiffers(Consumer $consumer, int $desiredAckWait): bool
+    {
+        try {
+            $currentAckWait = $consumer->info()->config->ack_wait ?? null;
+        } catch (\Throwable $e) {
+            echo "Failed to read consumer info for ack_wait check: {$e->getMessage()}\n";
+            return true;
+        }
+
+        return (int)$currentAckWait !== $desiredAckWait;
     }
 
     /**

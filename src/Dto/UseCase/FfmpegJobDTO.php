@@ -16,6 +16,8 @@ class FfmpegJobDTO extends DataTransferObject
         public readonly ?array  $options = null,
         public readonly ?int    $progress = null,
         public readonly ?array  $errors = null,
+        public readonly ?string $audioFile = null,
+        public readonly ?int    $audioSizeBytes = null,
     ) {
     }
 

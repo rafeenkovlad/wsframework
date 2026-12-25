@@ -49,6 +49,7 @@ abstract class BackgroundProcessAbstract extends DefaultProcessAbstract
 
     protected static function initWorker(): void
     {
+        static::removeStaleUnixSocket();
         static::$worker = new Worker(static::getSocketName());
         static::$worker->name = static::$nameProcess;
         static::$worker->count = static::$count;

@@ -10,6 +10,7 @@ class S3UploadJobDTO extends DataTransferObject
 {
     public function __construct(
         public readonly ?string $playlistS3Key = null,
+        public readonly ?string $audioS3Key = null,
         public readonly ?array  $errors = null,
     ) {
     }

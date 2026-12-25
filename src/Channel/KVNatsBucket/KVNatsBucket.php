@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace WsFramework\Channel\KVNatsBucket;
 
-use Package\NatsClient\NatsClient;
-use Package\NatsClient\NatsKeyValueInterface;
+use Package\NatsClientFacade\NatsClient;
+use Package\NatsClientFacade\NatsKeyValueInterface;
 use WsFramework\Channel\BucketAbstract;
 use WsFramework\Channel\SelectBucketInterface;
 
@@ -15,6 +15,14 @@ class KVNatsBucket extends BucketAbstract
     {
         $this->status = true;
         static::$buckets[static::bucketName()] = $this;
+
+        // Инициализируем NatsRuntime с Workerman-совместимыми реализациями
+        // (no-op mutex + Timer::sleep, т.к. Workerman blocking без внутренних корутин)
+        \Package\NatsClientFacade\Runtime\NatsRuntime::configure(
+            new \Package\NatsClientFacade\Runtime\WorkermanSleeper(),
+            new \Package\NatsClientFacade\Runtime\WorkermanMutex(),
+        );
+
         $this->natsClient = NatsClient::initKV();
     }
 

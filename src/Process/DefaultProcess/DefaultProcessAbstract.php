@@ -121,11 +121,35 @@ abstract class DefaultProcessAbstract implements WorkerInterface
      */
     protected static function initWorker(): void
     {
+        static::removeStaleUnixSocket();
         static::$worker = new Worker(static::getSocketName());
         static::$worker->name = static::$nameProcess;
         static::$worker->count = static::$count;
         static::$worker->eventLoop = static::$eventLoop;
         static::$workers[static::$nameProcess] = static::$worker;
+    }
+
+    /**
+     * Удаляет «протухший» unix-сокет, оставшийся от предыдущего (аварийно
+     * завершённого) запуска. Workerman не делает unlink сокета перед bind,
+     * поэтому stream_socket_server() на уже существующем файле падает с
+     * errno=0 и пустым сообщением (RuntimeException в Worker::listen()).
+     * Все сервисы монтируют один и тот же tmp/, так что очистка обязательна
+     * при каждом старте — включая docker compose up и авто-рестарт.
+     *
+     * @return void
+     */
+    protected static function removeStaleUnixSocket(): void
+    {
+        if (static::$protocol !== 'unix') {
+            return;
+        }
+
+        $socketFile = TMP . '/' . static::$host;
+        clearstatcache(true, $socketFile);
+        if (file_exists($socketFile)) {
+            @unlink($socketFile);
+        }
     }
 
     /**

@@ -15,6 +15,7 @@ class JobKVDTO extends DataTransferObject
         public readonly ?string $s3Key = null,
         public readonly ?string $s3Bucket = null,
         public readonly ?string $outputS3Prefix = null,
+        public readonly ?string $processingType = null,
         public readonly ?int    $retryCount = null,
         public readonly ?int    $maxRetries = null,
         public readonly ?int    $priority = null,

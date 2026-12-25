@@ -2,7 +2,7 @@
 
 namespace WsFramework\Channel;
 
-use Package\NatsClient\NatsClient;
+use Package\NatsClientFacade\NatsClient;
 
 abstract class BucketAbstract implements SelectBucketInterface
 {

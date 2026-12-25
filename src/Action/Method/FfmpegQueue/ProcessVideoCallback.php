@@ -12,12 +12,13 @@ use WsFramework\Dto\MethodDTO;
 use WsFramework\Dto\ProcessVideoCallbackParamsDTO;
 use WsFramework\Dto\UseCase\JobKVDTO;
 use WsFramework\Enum\FfmpegJobStatus;
+use WsFramework\Enum\ProcessingType;
 use WsFramework\Middleware\ApiKeyAuth;
 use WsFramework\Middleware\MethodParamsToDTO;
 use WsFramework\Pool\Http\PoolHttpConnection;
 use WsFramework\UseCase\DispatchJobByStatusUseCase;
 use WsFramework\UseCase\JobKVMergeUseCase;
-use Package\NatsClient\NatsKeyValueInterface;
+use Package\NatsClientFacade\NatsKeyValueInterface;
 use Symfony\Component\Validator\Validation;
 
 class ProcessVideoCallback extends MethodAbstract
@@ -120,6 +121,7 @@ class ProcessVideoCallback extends MethodAbstract
             s3Key: $params->s3Key,
             s3Bucket: $params->s3Bucket,
             outputS3Prefix: $params->outputS3Prefix,
+            processingType: ProcessingType::fromString($params->processingType)->value,
             retryCount: 0,
             maxRetries: $params->maxRetries,
             createdAt: $timestamp,
@@ -131,7 +133,7 @@ class ProcessVideoCallback extends MethodAbstract
 
     protected static function getDescription(): string
     {
-        return 'Запустить полный пайплайн: S3 Download → FFmpeg HLS → S3 Upload.';
+        return 'Запустить пайплайн: S3 Download → FFmpeg (HLS-сжатие или извлечение аудио) → S3 Upload.';
     }
 
     protected static function getSchemaArgsDescriptor(): array
@@ -172,6 +174,16 @@ class ProcessVideoCallback extends MethodAbstract
                 ],
                 false,
                 'Максимальное число ретраев.',
+            ),
+            OpenRpcSchema::descriptor(
+                'processingType',
+                [
+                    'type' => 'string',
+                    'enum' => ['compress', 'audio_extract'],
+                    'description' => 'Тип обработки: compress — HLS-сжатие видео (по умолчанию), audio_extract — извлечение звуковой дорожки в WAV 16kHz mono.',
+                ],
+                false,
+                'Необязательный тип обработки.',
             ),
         ];
     }

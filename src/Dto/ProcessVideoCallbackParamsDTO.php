@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WsFramework\Dto;
 
 use Symfony\Component\Validator\Constraints as Assert;
+use WsFramework\Enum\ProcessingType;
 
 class ProcessVideoCallbackParamsDTO extends DataTransferObject
 {
@@ -15,6 +16,8 @@ class ProcessVideoCallbackParamsDTO extends DataTransferObject
         #[Assert\NotBlank]
         public readonly ?string $outputS3Prefix,
         public readonly ?int    $maxRetries,
+        #[Assert\Choice(callback: [ProcessingType::class, 'getValues'])]
+        public readonly ?string $processingType,
     ) {
     }
 
@@ -35,6 +38,7 @@ class ProcessVideoCallbackParamsDTO extends DataTransferObject
             's3Bucket' => '',
             'outputS3Prefix' => $_ENV['S3_BUCKET'],
             'maxRetries' => $_ENV['S3_PIPELINE_MAX_RETRIES'],
+            'processingType' => ProcessingType::COMPRESS->value,
         ];
     }
 }

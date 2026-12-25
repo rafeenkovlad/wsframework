@@ -28,14 +28,40 @@ enum NatsSubjectEnum: string
     /**
      * Конфиг для NatsClient::init().
      *
-     * @return array{stream: string, name: string}
+     * @return array{stream: string, name: string, ackWait?: int}
      */
     public function toConfig(): array
     {
-        return [
+        $config = [
             'stream' => $this->stream()->getValue(),
             'name' => $this->getValue(),
         ];
+
+        // ack_wait в наносекундах: если джоба обрабатывается дольше дефолта (30s),
+        // NATS делает redelivery. Задаём = timeout + буфер на overhead.
+        $ackWait = $this->ackWaitNanoseconds();
+        if ($ackWait !== null) {
+            $config['ackWait'] = $ackWait;
+        }
+
+        return $config;
+    }
+
+    /**
+     * Возвращает ack_wait в наносекундах для долгих consumer'ов (ffmpeg, browserless).
+     * Null = использовать дефолт JetStream (30s).
+     */
+    private function ackWaitNanoseconds(): ?int
+    {
+        return match ($this) {
+            self::FFMPEG_JOB => (
+                ((int)($_ENV['FFMPEG_TIMEOUT'] ?? 3600)) + 60
+            ) * 1_000_000_000,
+            self::BROWSERLESS_JOB => (
+                ((int)($_ENV['BROWSERLESS_CLIENT_TIMEOUT'] ?? 180)) + 60
+            ) * 1_000_000_000,
+            default => null, // S3_DOWNLOAD/S3_UPLOAD быстрые, дефолт 30s достаточен
+        };
     }
 
     /**

@@ -4,8 +4,8 @@ namespace WsFramework\Channel\NatsChannel;
 
 use Basis\Nats\Message\Msg;
 use Hyperf\Stringable\Str;
-use Package\NatsClient\NatsClient;
-use Package\NatsClient\NatsKeyValueInterface;
+use Package\NatsClientFacade\NatsClient;
+use Package\NatsClientFacade\NatsKeyValueInterface;
 use WsFramework\Channel\ChannelAbstract;
 use WsFramework\Channel\SelectEventInterface;
 use WsFramework\Enum\NatsSubjectEnum;
