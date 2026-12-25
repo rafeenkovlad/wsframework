@@ -44,11 +44,9 @@ final class CheckAllQueuesIdleUseCase extends AbstractUseCase
             $totalActive += $activeCount;
         }
 
-        if ($totalActive === 0) {
-            $this->idleCountCheckWithTrue++;
-        }
-
+        $this->idleCountCheckWithTrue = $totalActive === 0 ? $this->idleCountCheckWithTrue + 1 : 0;
         if ($this->idleCountCheckWithTrue >= 3) {
+            $this->idleCountCheckWithTrue = 0;
             $this->shutdown();
         }
 
@@ -105,9 +103,12 @@ final class CheckAllQueuesIdleUseCase extends AbstractUseCase
         $client = new Client(['cookies' => true, 'http_errors' => false]);
 
         // Получаем CSRF token
-        $client->get("{$apiUrl}/", [
+        $response = $client->get("{$apiUrl}/", [
             RequestOptions::HEADERS => ['Authorization' => "Bearer {$apiKey}"],
         ]);
+        if (!$this->isSuccessfulResponse($response->getStatusCode(), 'CSRF request')) {
+            return;
+        }
 
         $csrfToken = '';
         $cookieJar = $client->getConfig('cookies');
@@ -121,7 +122,8 @@ final class CheckAllQueuesIdleUseCase extends AbstractUseCase
         }
 
         // Отправляем команду остановки
-        $client->post("{$apiUrl}/api/v2/cloud-servers/{$serverId}/actions/", [
+        $response = $client->post("{$apiUrl}/api/v2/cloud-servers/{$serverId}/actions/", [
+            RequestOptions::ALLOW_REDIRECTS => false,
             RequestOptions::JSON    => ['status' => -1],
             RequestOptions::HEADERS => [
                 'Authorization' => "Bearer {$apiKey}",
@@ -130,7 +132,19 @@ final class CheckAllQueuesIdleUseCase extends AbstractUseCase
             ],
         ]);
 
-        echo '[' . date('Y-m-d H:i:s') . '] Shutdown request sent.' . PHP_EOL;
+        if ($this->isSuccessfulResponse($response->getStatusCode(), 'Shutdown request')) {
+            echo '[' . date('Y-m-d H:i:s') . '] Shutdown request accepted.' . PHP_EOL;
+        }
+    }
+
+    private function isSuccessfulResponse(int $status, string $operation): bool
+    {
+        if ($status >= 200 && $status < 300) {
+            return true;
+        }
+
+        echo '[' . date('Y-m-d H:i:s') . "] {$operation} failed: HTTP {$status}" . PHP_EOL;
+        return false;
     }
 
     /**

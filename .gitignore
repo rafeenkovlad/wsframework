@@ -29,3 +29,6 @@ storage/cookies/
 #log
 public/*.log
 public/*.status
+
+# Node.js
+node_modules/
