@@ -434,6 +434,19 @@ class NatsClient
         return new NatsIncomingMessage($this, $msg);
     }
 
+    public function getStreamInfo(string $name): object
+    {
+        return $this->withMutex(fn (): object => $this->client->getApi()->getStream($name)->info());
+    }
+
+    public function getConsumerInfo(string $streamName, string $consumerName): object
+    {
+        return $this->withMutex(fn (): object => $this->client->getApi()
+            ->getStream($streamName)
+            ->getConsumer($consumerName)
+            ->info());
+    }
+
     public function bucket(string $name): NatsKeyValueInterface
     {
         if (!isset($this->buckets[$name])) {
